@@ -78,6 +78,7 @@ class GptpIniParser
             uint8_t priority1;
             uint8_t priority2;
             uint8_t clockClass;
+            uint8_t gptpSyncDomain = 0;
             uint8_t debugLog = 0;
             uint8_t syncClocks = 0;
 
@@ -172,6 +173,16 @@ class GptpIniParser
         uint8_t getclockClass(void)
         {
             return _config.clockClass;
+        }
+
+        /**
+         * @brief  Reads the gptpSyncDomain configuration value
+         * @param  void
+         * @return gptpSyncDomain value from the .ini file
+         */
+        uint8_t getGptpSyncDomain(void)
+        {
+            return _config.gptpSyncDomain;
         }
 
         /**
@@ -342,4 +353,3 @@ class GptpIniParser
                                const char *value);
         static bool parseMatch(const char *s1, const char *s2);
 };
-

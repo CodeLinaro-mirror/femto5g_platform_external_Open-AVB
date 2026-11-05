@@ -236,6 +236,18 @@ int GptpIniParser::iniCallBack(void *user, const char *section,
                 valOK = true;
                 parser->_config.operLogSyncInterval = osync;
             }
+        } else if ( parseMatch(name, "gptpSyncDomain") ) {
+            errno = 0;
+            char *pEnd;
+            unsigned long dom = strtoul(value, &pEnd, 10);
+
+            if ( pEnd != value && *pEnd == '\0' && errno == 0 && dom <= 127 ) {
+                valOK = true;
+                parser->_config.gptpSyncDomain = (uint8_t) dom;
+            } else {
+                GPTP_LOG_ERROR("gptpSyncDomain value %s is invalid (must be 0-127)", value);
+                valOK = false;
+            }
         } else if ( parseMatch( name, "reverseSyncEnabled") ) {
             errno = 0;
             char *pEnd;
@@ -475,4 +487,3 @@ uint32_t findSpeedByName( const char *name, const char **end )
 
     return iter->speed;
 }
-

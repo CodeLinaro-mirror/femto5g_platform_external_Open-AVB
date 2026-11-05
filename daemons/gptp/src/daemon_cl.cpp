@@ -305,6 +305,7 @@ void print_usage( char *arg0 )
              "[-T] [-L] [-E] [-B] [-V] [-N] [-GM] [-INITSYNC <value>] [-OPERSYNC <value>] "
              "[-INITPDELAY <value>] [-OPERPDELAY <value>] [-SYNCLOSSTHRESH <value>] "
              "[-RSYNC <value>] [-RSYNC_DOMAIN <value>] [-RSYNC_RATE <value>]"
+             "[-DOMAIN <value>] "
              "[-F <path to gptp_cfg.ini file>] "
              "\n",
              arg0 );
@@ -332,6 +333,7 @@ void print_usage( char *arg0 )
       "\t-RSYNC <value> reverse sync enable\n"
       "\t-RSYNC_DOMAIN <value> reverse sync domain\n"
       "\t-RSYNC_RATE <value> reverse sync rate\n"
+      "\t-DOMAIN <value> PTP time domain number (0-127, default 0)\n"
       "\t-F <path-to-ini-file>\n"
 #ifdef RGPTP_ENABLED
       "\t-Y Periodic GPIO pulse time in ms\n"
@@ -726,6 +728,8 @@ int main(int argc, char **argv)
     uint8_t priority1 = 248;
     uint8_t priority2 = 248;
     uint8_t clockClass = 248;
+    uint8_t gptpSyncDomain = 0;
+    bool gptpSyncDomainSetByCli = false;
     bool override_portstate = false;
     PortState port_state = PTP_SLAVE;
     char *restoredata = NULL;
@@ -1014,6 +1018,22 @@ int main(int argc, char **argv)
                 portInit.tsc_enable = false;
                 GPTP_LOG_ERROR("TSC disabled on Android, not supported\n");
 #endif
+            } else if (strcmp(argv[i] + 1, "DOMAIN") == 0) {
+                if ( i + 1 < argc ) {
+                    const char *raw = argv[++i];
+                    char *end = NULL;
+                    errno = 0;
+                    unsigned long dom = strtoul(raw, &end, 10);
+                    if (end != raw && *end == '\0' && errno == 0 && dom <= 127) {
+                        gptpSyncDomain = (uint8_t) dom;
+                        gptpSyncDomainSetByCli = true;
+                        GPTP_LOG_INFO("PTP time domain number set to %u", gptpSyncDomain);
+                    } else {
+                        GPTP_LOG_ERROR("Invalid DOMAIN value '%s' (must be 0-127), using default 0", raw);
+                    }
+                } else {
+                    GPTP_LOG_ERROR("DOMAIN value must be specified on command line\n");
+                }
             }
 #ifdef RGPTP_ENABLED
             else if (strcmp(argv[i] + 1, "Y") == 0) {
@@ -1216,6 +1236,11 @@ int main(int argc, char **argv)
             if (!input_delay) {
                 ether_phy_delay = iniParser.getPhyDelay();
             }
+
+            if (!gptpSyncDomainSetByCli) {
+                gptpSyncDomain = iniParser.getGptpSyncDomain();
+            }
+            GPTP_LOG_INFO("PTP time domain number: %u", gptpSyncDomain);
         }
     }
 
@@ -1270,6 +1295,9 @@ int main(int argc, char **argv)
         CLEANUP_RESOURCES();
         return -1;
     }
+
+    pClock->setDomain(gptpSyncDomain);
+    GPTP_LOG_STATUS("PTP time domain number configured: %u", gptpSyncDomain);
 
     if ( restoredataptr != NULL ) {
         restorefailed =
