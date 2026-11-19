@@ -592,10 +592,11 @@ static int gptpClkInit(int *gptp_phc_fd)
     return true;
 }
 
-static void gptpClkDeInit(int gptp_phc_fd)
+static void gptpClkDeInit(int *gptp_phc_fd)
 {
-    if (gptp_phc_fd > 0) {
-        close(gptp_phc_fd);
+    if (*gptp_phc_fd > 0) {
+        close(*gptp_phc_fd);
+        *gptp_phc_fd = -1;
     }
 
     gPtpClockid = -1;
@@ -683,16 +684,16 @@ static void gptpSCTMemDeinit()
 #endif
 
 /* gptp core function to deinit gptp scaling */
-static void gptpMemDeinit(int gptp_shm_fd, char **gptp_mmap)
+static void gptpMemDeinit(int *gptp_shm_fd, char **gptp_mmap)
 {
     if (*gptp_mmap != NULL) {
         munmap(*gptp_mmap, SHM_SIZE);
         *gptp_mmap = NULL;
     }
 
-    if (gptp_shm_fd != -1) {
-        close(gptp_shm_fd);
-        gptp_shm_fd = -1;
+    if (*gptp_shm_fd != -1) {
+        close(*gptp_shm_fd);
+        *gptp_shm_fd = -1;
     }
 
     GPTP_LOG_DEBUG("gptpMemDeinit %s\n", SHM_NAME);
@@ -771,7 +772,7 @@ static int gptpMemInit(int *gptp_shm_fd, char **gptp_mmap)
 
     if (!gptpSCTMemInit()) {
         LOCK();
-        gptpMemDeinit(*gptp_shm_fd, gptp_mmap);
+        gptpMemDeinit(gptp_shm_fd, gptp_mmap);
         UNLOCK();
         return false;
     }
@@ -1094,14 +1095,14 @@ static bool gptpTimeInit(void)
 
     if (!gptpScaling(&gPtpTD, &gPtpMmap)) {
         LOCK();
-        gptpMemDeinit(gPtpShmFd, &gPtpMmap);
+        gptpMemDeinit(&gPtpShmFd, &gPtpMmap);
         UNLOCK();
         return false;
     }
 
     if (!gptpClkInit(&gptpPhcFd)) {
         LOCK();
-        gptpMemDeinit(gPtpShmFd, &gPtpMmap);
+        gptpMemDeinit(&gPtpShmFd, &gPtpMmap);
         UNLOCK();
         return false;
     }
@@ -1142,8 +1143,8 @@ static void *gptpDaemonSrvConnect(void *arg)
                     bInitialized = true;
                 } else {
                     LOCK();
-                    gptpMemDeinit(gPtpShmFd, &gPtpMmap);
-                    gptpClkDeInit(gptpPhcFd);
+                    gptpMemDeinit(&gPtpShmFd, &gPtpMmap);
+                    gptpClkDeInit(&gptpPhcFd);
                     memset(&gPtpTD, 0, sizeof(gPtpTimeData));
                     UNLOCK();
                     GPTP_LOG_INFO("gptpDaemonSrvConnect: initialization failed\n");
@@ -1191,8 +1192,8 @@ static void *gptpDaemonSrvConnect(void *arg)
             GPTP_LOG_ERROR("gptpDaemonSrvConnect: cleanup errno %d %d\n", errno,
                            bInitialized);
             LOCK();
-            gptpMemDeinit(gPtpShmFd, &gPtpMmap);
-            gptpClkDeInit(gptpPhcFd);
+            gptpMemDeinit(&gPtpShmFd, &gPtpMmap);
+            gptpClkDeInit(&gptpPhcFd);
             memset(&gPtpTD, 0, sizeof(gPtpTimeData));
             bInitialized = false;
             errno = 0;
@@ -2241,8 +2242,8 @@ bool gptpDeinit(void)
         GPTP_LOG_WARNING("gptpDeinit: already deinitialized or never initialized, ignoring\n");
         return false;
     }
-    gptpMemDeinit(gPtpShmFd, &gPtpMmap);
-    gptpClkDeInit(gptpPhcFd);
+    gptpMemDeinit(&gPtpShmFd, &gPtpMmap);
+    gptpClkDeInit(&gptpPhcFd);
     bInitialized = false;
     UNLOCK();
     gptpDaemonClientDeInit();
