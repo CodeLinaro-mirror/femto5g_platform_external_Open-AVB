@@ -726,6 +726,7 @@ bool LinuxTimestamperGeneric::HWTimestamper_gettime
 #ifdef PTP_SW_QTIMER
     {
         int64_t interval = 0;
+        int64_t interval_base = 0;
         int64_t calculated_q_time = 0;
 
         // Find average delta between qtimer and system time
@@ -753,13 +754,19 @@ bool LinuxTimestamperGeneric::HWTimestamper_gettime
             qtimer_pct.nsec = qTimerNanosNSec;
             real_pct.sec = real.tv_sec;
             real_pct.nsec = real.tv_nsec;
-            interval += pctns(pct_diff(&real_pct, &qtimer_pct));
+            int64_t sample = pctns(pct_diff(&real_pct, &qtimer_pct));
+
+            if (i == 0) {
+                interval_base = sample;
+            }
+
+            interval += sample - interval_base;
         }
 
         // Calculate monotonic qtimer time equivanlent to system time above, which
         // will allow us to easily calculate qtimer<->gptp time offset.
         calculated_q_time = TIMESTAMP_TO_NS(*device_time);
-        calculated_q_time -= (interval / QTIMER_RESAMPLING);
+        calculated_q_time -= interval_base + (interval / QTIMER_RESAMPLING);
         q_time->set64(calculated_q_time);
         /*GPTP_LOG_WARNING("system_time = %d.%d, mono_time = %d.%d, device_time_l = %d.%d",
                 system_time->seconds_ls, system_time->nanoseconds,
@@ -769,6 +776,7 @@ bool LinuxTimestamperGeneric::HWTimestamper_gettime
 #endif
     {
         int64_t interval = 0;
+        int64_t interval_base = 0;
         int64_t calculated_boot_time = 0;
 
         // Find average delta between qtimer and system time
@@ -785,13 +793,19 @@ bool LinuxTimestamperGeneric::HWTimestamper_gettime
             boot_pct.nsec = boot.tv_nsec;
             real_pct.sec = real.tv_sec;
             real_pct.nsec = real.tv_nsec;
-            interval += pctns(pct_diff(&real_pct, &boot_pct));
+            int64_t sample = pctns(pct_diff(&real_pct, &boot_pct));
+
+            if (i == 0) {
+                interval_base = sample;
+            }
+
+            interval += sample - interval_base;
         }
 
         // Calculate monotonic qtimer time equivanlent to system time above, which
         // will allow us to easily calculate qtimer<->gptp time offset.
         calculated_boot_time = TIMESTAMP_TO_NS(*device_time);
-        calculated_boot_time -= (interval / QTIMER_RESAMPLING);
+        calculated_boot_time -= interval_base + (interval / QTIMER_RESAMPLING);
         boot_time->set64(calculated_boot_time);
         /*GPTP_LOG_WARNING("system_time = %d.%d, mono_time = %d.%d, device_time_l = %d.%d",
                 system_time->seconds_ls, system_time->nanoseconds,
