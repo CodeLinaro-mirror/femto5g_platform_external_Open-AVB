@@ -330,6 +330,11 @@ class IEEE1588Clock
             return domain_number;
         }
 
+        void setDomain(unsigned char domain)
+        {
+            domain_number = domain;
+        }
+
         unsigned char getRSyncDomain(void) {
             return rsync_domain_number;
         }
